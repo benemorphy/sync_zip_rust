@@ -109,6 +109,14 @@ function normRight(v) {
   return s;
 }
 
+function showBanner(cls, text) {
+  const b = $('banner');
+  if (!b) return;
+  b.className = 'banner ' + cls;
+  b.textContent = text;
+  b.hidden = false;
+}
+
 async function doSync() {
   const left = $('left').value.trim(); let right = $('right').value.trim();
   if (!left || !right) { $('stats').textContent = '请先填写左侧文件夹和右侧 zip 路径'; return; }
@@ -116,11 +124,25 @@ async function doSync() {
   const msg = '开始同步？\n左侧: ' + left + '\n右侧: ' + right;
   if (!(await uiConfirm(msg))) return;
   $('stats').textContent = '正在同步...';
-  const resp = await fetch('/api/sync', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ left, right, settings: settings() }) });
-  const data = await resp.json();
-  if (!resp.ok) { $('stats').textContent = '同步错误: ' + data.error; return; }
+  showBanner('info', '正在同步… 左侧: ' + left + ' → 右侧: ' + right);
+  let resp, data;
+  try {
+    resp = await fetch('/api/sync', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ left, right, settings: settings() }) });
+    data = await resp.json();
+  } catch (e) {
+    $('stats').textContent = '同步错误: ' + e;
+    showBanner('err', '同步失败: ' + e);
+    return;
+  }
+  if (!resp.ok) {
+    $('stats').textContent = '同步错误: ' + data.error;
+    showBanner('err', '同步失败: ' + data.error);
+    return;
+  }
   const created = data.created_zip ? '（已创建新 ZIP）' : '';
-  $('statusbar').textContent = `同步完成 run#${data.run_id}${created}: 左→ZIP ${data.copied_l2r}, ZIP→左 ${data.copied_r2l}, 删除 ${data.deleted_left}/${data.deleted_right}, 重命名 ${data.renamed}, 版本 ${data.versioned}, 用时 ${data.elapsed_ms} ms → ${data.right_zip || right}`;
+  const line = `同步完成 run#${data.run_id}${created}: 左→ZIP ${data.copied_l2r}, ZIP→左 ${data.copied_r2l}, 删除 ${data.deleted_left}/${data.deleted_right}, 重命名 ${data.renamed}, 版本 ${data.versioned}, 用时 ${data.elapsed_ms} ms → ${data.right_zip || right}`;
+  showBanner('ok', line);
+  $('statusbar').textContent = line;
   await doCompare();
 }
 
