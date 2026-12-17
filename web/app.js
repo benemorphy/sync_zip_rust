@@ -92,7 +92,22 @@ function uiConfirm(msg) {
     if (!dlg || typeof dlg.showModal !== 'function') { resolve(window.confirm(msg)); return; }
     $('confirmMsg').textContent = msg;
     dlg.returnValue = '';
-    const onClose = () => { dlg.removeEventListener('close', onClose); resolve(dlg.returnValue === 'ok'); };
+    let settled = false;
+    const onOk = (ev) => { if (ev) ev.preventDefault(); settle(true); };
+    const onCancel = (ev) => { if (ev) ev.preventDefault(); settle(false); };
+    const onClose = () => settle(dlg.returnValue === 'ok');
+    function settle(ok) {
+      if (settled) return; settled = true;
+      dlg.removeEventListener('close', onClose);
+      const okb = dlg.querySelector('button[value="ok"]'); if (okb) okb.removeEventListener('click', onOk);
+      const cb = dlg.querySelector('button[value="cancel"]'); if (cb) cb.removeEventListener('click', onCancel);
+      dlg.removeEventListener('cancel', onCancel);
+      try { if (dlg.open) dlg.close(); } catch (e) {}
+      resolve(ok);
+    }
+    const okb = dlg.querySelector('button[value="ok"]'); if (okb) okb.addEventListener('click', onOk);
+    const cb = dlg.querySelector('button[value="cancel"]'); if (cb) cb.addEventListener('click', onCancel);
+    dlg.addEventListener('cancel', onCancel);
     dlg.addEventListener('close', onClose);
     dlg.showModal();
   });
@@ -111,30 +126,87 @@ function showBanner(cls, text) {
   b.hidden = false;
 }
 
+function fmtBytes(n) {
+  if (!n) return '0 B';
+  const u = ['B','KB','MB','GB','TB']; let k = 0; let v = n;
+  while (v >= 1024 && k < u.length-1) { v /= 1024; k++; }
+  return v.toFixed(k ? 1 : 0) + ' ' + u[k];
+}
+
+function openProgress(title) {
+  const d = $('progressDlg');
+  $('progTitle').textContent = title || '正在同步…';
+  $('progPhase').textContent = '准备中…';
+  $('progDetail').textContent = '';
+  $('progTime').textContent = '已用 0.0 s';
+  const fill = $('progFill');
+  fill.className = 'pfill'; fill.style.width = '0%';
+  $('progClose').disabled = true;
+  if (!d.open) d.showModal();
+}
+
+function updateProgress(s) {
+  $('progPhase').textContent = s.phase || '处理中…';
+  const fill = $('progFill');
+  const pct = s.total > 0 ? Math.min(100, Math.round(s.done * 100 / s.total)) : 0;
+  fill.style.width = pct + '%';
+  const detail = s.total > 0 ? `${s.done} / ${s.total} 项  (${pct}%)` : '';
+  $('progDetail').textContent = (detail ? detail + '\n' : '') + (s.current ? '当前: ' + s.current : '') + (s.bytes_done ? '\n已写入 ' + fmtBytes(s.bytes_done) : '');
+  $('progTime').textContent = '已用 ' + ((s.elapsed_ms || 0) / 1000).toFixed(1) + ' s';
+  return pct;
+}
+
+function finishProgress(ok, msg) {
+  const fill = $('progFill');
+  fill.className = 'pfill ' + (ok ? 'done' : 'err');
+  fill.style.width = '100%';
+  $('progPhase').textContent = ok ? '完成' : '失败';
+  $('progDetail').textContent = msg || '';
+  $('progClose').disabled = false;
+  $('progClose').focus();
+}
+
 async function doSync() {
   const left = $('left').value.trim(); let right = $('right').value.trim();
   if (!left || !right) { $('stats').textContent = '请先填写左侧文件夹和右侧 zip 路径'; return; }
   right = normRight(right);
   const msg = '开始同步？\n左侧: ' + left + '\n右侧: ' + right;
   if (!(await uiConfirm(msg))) return;
-  $('stats').textContent = '正在同步...';
+
+  openProgress('正在同步…');
   showBanner('info', '正在同步… 左侧: ' + left + ' → 右侧: ' + right);
+  let stopPoll = false;
+  const poll = (async () => {
+    while (!stopPoll) {
+      try {
+        const pr = await fetch('/api/progress', {cache: 'no-store'});
+        if (pr.ok) updateProgress(await pr.json());
+      } catch (e) { /* ignore transient */ }
+      await new Promise(r => setTimeout(r, 150));
+    }
+  })();
+
   let resp, data;
   try {
     resp = await fetch('/api/sync', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ left, right, settings: settings() }) });
     data = await resp.json();
   } catch (e) {
+    stopPoll = true; await poll;
+    finishProgress(false, '同步失败: ' + e);
     $('stats').textContent = '同步错误: ' + e;
     showBanner('err', '同步失败: ' + e);
     return;
   }
+  stopPoll = true; await poll;
   if (!resp.ok) {
+    finishProgress(false, '同步失败: ' + (data.error || '未知错误'));
     $('stats').textContent = '同步错误: ' + data.error;
     showBanner('err', '同步失败: ' + data.error);
     return;
   }
   const created = data.created_zip ? '（已创建新 ZIP）' : '';
   const line = `同步完成 run#${data.run_id}${created}: 左→ZIP ${data.copied_l2r}, ZIP→左 ${data.copied_r2l}, 删除 ${data.deleted_left}/${data.deleted_right}, 重命名 ${data.renamed}, 版本 ${data.versioned}, 用时 ${data.elapsed_ms} ms → ${data.right_zip || right}`;
+  finishProgress(true, line);
   showBanner('ok', line);
   $('statusbar').textContent = line;
   await doCompare();
@@ -143,6 +215,7 @@ async function doSync() {
 $('btnCompare').onclick = doCompare;
 $('btnSync').onclick = doSync;
 $('btnSettings').onclick = () => $('settingsDlg').showModal();
+$('progClose').onclick = () => $('progressDlg').close();
 $('btnSwap').onclick = () => { const l = $('left').value; $('left').value = $('right').value; $('right').value = l; };
 document.addEventListener('keydown', (e) => { if (e.key === 'F5') { e.preventDefault(); doCompare(); } if (e.key === 'F9') { e.preventDefault(); doSync(); } });
 loadDrives();

@@ -3,6 +3,7 @@
 use crate::compare::compare;
 use crate::index::{join_rel, normalize_rel, win_long};
 use crate::model::*;
+use crate::progress;
 use crate::state::{self, BaseEntry, RunOp, RunRecord, ZipIdentity};
 use crate::timeutil;
 use crate::zipfs::{read_zip_index, ZipIndex};
@@ -59,9 +60,21 @@ pub fn normalize_zip_path(p: &Path) -> PathBuf {
 }
 
 pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<SyncSummary, String> {
+    progress::begin();
+    let r = run_sync_inner(left_dir, right_zip, s);
+    match &r {
+        Ok(_) => progress::finish_ok(),
+        Err(e) => progress::finish_err(e),
+    }
+    r
+}
+
+fn run_sync_inner(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<SyncSummary, String> {
     let t0 = std::time::Instant::now();
     let right_zip = &normalize_zip_path(right_zip);
+    progress::phase("比较文件夹与 ZIP", 1);
     let cmp = compare(left_dir, right_zip, s)?;
+    progress::tick("比较完成");
     let mut ops: Vec<RunOp> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
 
@@ -115,6 +128,7 @@ pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<S
     let st_old = state::load(left_dir, right_zip);
     let run_id = st_old.as_ref().map(|x| x.run_counter).unwrap_or(0) + 1;
 
+    progress::phase("解压 ZIP → 本地", to_local.len());
     if old_zip_exists && (!to_local.is_empty() || s.versioning) {
         let f = File::open(right_zip).map_err(|e| format!("打开 zip 失败: {}", e))?;
         let mut ar = ZipArchive::new(f).map_err(|e| format!("解析 zip 失败: {}", e))?;
@@ -148,11 +162,13 @@ pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<S
             let mt = if ze.mtime > 0 { ze.mtime } else { *mtime };
             timeutil::set_mtime(&target, mt);
             copied_r2l += 1;
+            progress::tick(&rel);
             ops.push(RunOp { action: "copy_r2l".into(), path: rel, from: None, ok: true, note: String::new() });
         }
     }
 
     // ---- 2) local deletes / renames (with versioning) ----
+    progress::phase("处理本地删除/重命名", local_delete.len() + local_renames.len());
     let mut deleted_left = 0usize;
     for rel in local_delete.iter() {
         if local_rename_targets.contains(rel) { continue; }
@@ -165,6 +181,7 @@ pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<S
             }
             if fs::remove_file(win_long(&target)).is_ok() {
                 deleted_left += 1;
+                progress::tick(rel);
                 ops.push(RunOp { action: "delete_left".into(), path: rel.clone(), from: None, ok: true, note: String::new() });
             }
         }
@@ -177,6 +194,7 @@ pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<S
             if let Some(d) = t.parent() { let _ = fs::create_dir_all(d); }
             if fs::rename(win_long(&f), win_long(&t)).is_ok() {
                 renamed_local += 1;
+                progress::tick(to);
                 ops.push(RunOp { action: "rename_local".into(), path: to.clone(), from: Some(from.clone()), ok: true, note: String::new() });
             }
         }
@@ -189,6 +207,7 @@ pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<S
     let nr_zip = zip_renames.len() + zip_drop.len() + to_zip.len() + dirs_to_zip.len()
         + to_local.iter().filter(|(p, _)| !zidx_old.entries.contains_key(p)).count()
         + local_renames.iter().filter(|(f, _)| !zidx_old.entries.contains_key(f)).count();
+    progress::phase("重建 ZIP（未变更条目原样拷贝）", if old_zip_exists { zidx_old.entries.len() } else { 0 } + to_zip.len());
     if nr_zip > 0 || !old_zip_exists {
         // entries that must not be copied unchanged
         let mut skip: BTreeSet<String> = BTreeSet::new();
@@ -222,9 +241,11 @@ pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<S
                         zw.raw_copy_file_rename(zf, new_name.clone()).map_err(|e| format!("raw_copy_rename 失败 {}: {}", rel, e))?;
                         ops.push(RunOp { action: "rename_zip".into(), path: new_name.clone(), from: Some(rel.clone()), ok: true, note: "raw copy（未重压缩）".into() });
                     } else if skip.contains(&rel) {
+                        progress::tick(&rel);
                         continue;
                     } else {
                         zw.raw_copy_file(zf).map_err(|e| format!("raw_copy 失败 {}: {}", rel, e))?;
+                        progress::tick(&rel);
                     }
                 }
             }
@@ -241,6 +262,8 @@ pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<S
                 let n = io::copy(&mut f, &mut zw).map_err(|e| format!("压缩写入失败 {}: {}", rel, e))?;
                 bytes_written += n;
                 copied_l2r += 1;
+                progress::add_bytes(n);
+                progress::tick(&rel);
                 ops.push(RunOp { action: "copy_l2r".into(), path: rel.clone(), from: None, ok: true, note: String::new() });
             }
             for d in dirs_to_zip.iter() {
@@ -268,6 +291,7 @@ pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<S
     }
 
     // ---- 4) update state ----
+    progress::phase("更新同步状态库", 1);
     let new_size = fs::metadata(right_zip).map(|m| m.len()).unwrap_or(0);
     let zidx_new = if right_zip.exists() { read_zip_index(right_zip)? } else {
         ZipIndex { zip_path: right_zip.to_string_lossy().to_string(), zip_size: 0, zip_mtime: 0, entries: BTreeMap::new(), dirs: vec![], has_mtime: true }

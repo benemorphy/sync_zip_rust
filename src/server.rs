@@ -59,6 +59,7 @@ fn handle(mut s: TcpStream) -> std::io::Result<()> {
         ("GET", "/app.js") => (200, "application/javascript; charset=utf-8", APP_JS.as_bytes().to_vec()),
         ("GET", "/app.css") => (200, "text/css; charset=utf-8", APP_CSS.as_bytes().to_vec()),
         ("GET", "/api/drives") => json_ok(&usb::list_drives()),
+        ("GET", "/api/progress") => (200, "application/json; charset=utf-8", serde_json::to_vec(&crate::progress::snapshot()).unwrap_or_default()),
         ("GET", "/api/fs") => match parse_query(&line) {
             _ => match serde_json::from_slice::<serde_json::Value>(b"{}") { _ => (200, "application/json", b"{}".to_vec()) }
         },

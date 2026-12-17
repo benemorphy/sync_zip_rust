@@ -35,3 +35,12 @@ dialog label{display:block;margin:8px 0}
 .banner.info{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd}
 .banner.ok{background:#dcfce7;color:#166534;border:1px solid #86efac}
 .banner.err{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
+
+/* progress dialog */
+#progressDlg{min-width:460px;max-width:640px}
+.prog-phase{font-size:15px;font-weight:600;margin:6px 0}
+.prog-detail{font-size:12px;color:#475569;margin:4px 0;white-space:pre-wrap;word-break:break-all;max-height:80px;overflow:auto}
+.pbar{height:14px;background:#e2e8f0;border-radius:7px;overflow:hidden;margin:8px 0}
+.pfill{height:100%;background:linear-gradient(90deg,#3b82f6,#60a5fa);transition:width .2s ease;border-radius:7px}
+.pfill.done{background:linear-gradient(90deg,#16a34a,#4ade80)}
+.pfill.err{background:#dc2626}

@@ -72,6 +72,14 @@
     <menu><button value="ok">确定</button></menu>
   </form>
 </dialog>
+<dialog id="progressDlg">
+  <h3 id="progTitle">正在同步…</h3>
+  <p id="progPhase" class="prog-phase">准备中</p>
+  <div class="pbar"><div id="progFill" class="pfill" style="width:0%"></div></div>
+  <p id="progDetail" class="prog-detail"></p>
+  <p id="progTime" class="prog-detail"></p>
+  <menu><button id="progClose" class="primary" disabled>关闭</button></menu>
+</dialog>
 <dialog id="confirmDlg">
   <form method="dialog">
     <h3>确认同步</h3>

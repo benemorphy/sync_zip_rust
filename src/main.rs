@@ -2,6 +2,7 @@ mod compare;
 mod filter;
 mod index;
 mod model;
+mod progress;
 mod server;
 mod state;
 mod sync;
