@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>sync_zip_rust — 文件夹 ⇄ ZIP 同步</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">sync_zip_rust <small>文件夹 ⇄ U盘 ZIP 同步</small></div>
+    <div class="toolbar">
+      <button id="btnCompare" class="primary">比较 (F5)</button>
+      <button id="btnSync" class="danger">同步 (F9)</button>
+      <button id="btnSettings">设置</button>
+    </div>
+  </header>
+  <section class="pairs">
+    <div class="pair">
+      <label>左侧：本地文件夹</label>
+      <input id="left" placeholder="C:\Users\me\docs" list="driveList">
+      <datalist id="driveList"></datalist>
+      <label>右侧：U盘 ZIP 文件</label>
+      <input id="right" placeholder="E:\backup\docs.zip">
+      <button id="btnSwap" title="交换两侧">⇄</button>
+      <select id="variant">
+        <option value="two_way">双向 Two way</option>
+        <option value="mirror">镜像 Mirror（仅左→zip）</option>
+        <option value="update">更新 Update（复制到目标、不删）</option>
+      </select>
+    </div>
+    <div class="pair">
+      <label>比较方式</label>
+      <select id="compareVariant">
+        <option value="time_size">时间 + 大小</option>
+        <option value="content">内容 (CRC32)</option>
+        <option value="size">仅大小</option>
+      </select>
+      <label>过滤 包含</label><input id="include" placeholder="*.txt;*.md">
+      <label>过滤 排除</label><input id="exclude" placeholder="*.tmp;*\Temp\*">
+      <label><input type="checkbox" id="versioning"> 版本管理（保留被覆盖/删除的旧文件）</label>
+    </div>
+  </section>
+  <section class="stats" id="stats"></section>
+  <section class="tablewrap">
+    <table id="grid">
+      <thead><tr>
+        <th>相对路径</th><th>左侧 大小</th><th>左侧 时间</th>
+        <th>ZIP 大小</th><th>ZIP 时间</th><th>建议动作</th><th>说明</th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="hint">点击“比较”开始</td></tr></tbody>
+    </table>
+  </section>
+  <section class="legend">
+    <span class="chip equal">相同</span><span class="chip only_left">仅左</span><span class="chip only_right">仅右</span>
+    <span class="chip left_newer">左较新</span><span class="chip right_newer">右较新</span><span class="chip conflict">冲突</span>
+    <span class="chip moved">移动/重命名</span>
+  </section>
+  <footer id="statusbar"></footer>
+</div>
+<dialog id="settingsDlg">
+  <form method="dialog">
+    <h3>ZIP 选项</h3>
+    <label>压缩方式 <select id="zipCompression"><option value="auto">自动</option><option value="store">存储 (Store)</option><option value="deflate">压缩 (Deflate)</option></select></label>
+    <label><input type="checkbox" id="usbOptimize"> 根据 U 盘优化（可移动磁盘：Store + 4K 对齐，快速传输）</label>
+    <label><input type="checkbox" id="keepEmptyDirs"> 保留空目录</label>
+    <label><input type="checkbox" id="writeZipBackup"> 覆盖前保留 <code>.bak</code> 备份</label>
+    <h3>同步选项</h3>
+    <label>冲突策略 <select id="conflictPolicy"><option value="skip">跳过冲突</option><option value="prefer_left">用左侧</option><option value="prefer_right">用右侧</option><option value="keep_both">保留双方</option></select></label>
+    <label>时间容差(秒) <input type="number" id="timeTolerance" value="2" min="0" max="10"></label>
+    <menu><button value="ok">确定</button></menu>
+  </form>
+</dialog>
+<script src="/app.js"></script>
+</body>
+</html>

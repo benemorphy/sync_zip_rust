@@ -1,0 +1,32 @@
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 "Segoe UI","Microsoft YaHei",sans-serif;background:#f3f4f6;color:#1f2937}
+#app{display:flex;flex-direction:column;height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#1f2937;color:#fff}
+.brand{font-weight:600;font-size:15px}.brand small{font-weight:400;opacity:.7;margin-left:8px}
+.toolbar button{margin-left:6px;padding:6px 12px;border:0;border-radius:4px;cursor:pointer;background:#374151;color:#fff}
+.toolbar button.primary{background:#2563eb}.toolbar button.danger{background:#dc2626}
+.pairs{padding:10px 14px;background:#fff;border-bottom:1px solid #e5e7eb;display:flex;gap:24px;flex-wrap:wrap}
+.pair{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pair label{font-size:12px;color:#6b7280}
+.pair input[type=text],.pair input:not([type]){width:260px;padding:4px 6px;border:1px solid #d1d5db;border-radius:4px}
+.pair select,.pair input{padding:4px 6px}
+.stats{padding:6px 14px;background:#f9fafb;border-bottom:1px solid #e5e7eb;color:#374151}
+.stats b{margin-right:12px}.stats b.ok{color:#059669}.stats b.warn{color:#d97706}.stats b.bad{color:#dc2626}
+.tablewrap{flex:1;overflow:auto;background:#fff}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:#eef2f7;text-align:left;padding:6px 8px;font-weight:600;border-bottom:1px solid #cbd5e1;z-index:1}
+td{padding:4px 8px;border-bottom:1px solid #f1f5f9;white-space:nowrap}
+tr.equal td{color:#9ca3af}
+tr.only_left td{background:#eff6ff}tr.only_right td{background:#eff6ff}
+tr.left_newer td{background:#fef9c3}tr.right_newer td{background:#fef9c3}
+tr.conflict td{background:#fee2e2}
+tr.moved td{background:#ede9fe}
+td.path{font-family:Consolas,monospace}
+.legend{padding:6px 14px;background:#fff;border-top:1px solid #e5e7eb}
+.chip{display:inline-block;padding:1px 8px;border-radius:10px;margin-right:8px;font-size:12px}
+.chip.equal{background:#e5e7eb}.chip.only_left,.chip.only_right{background:#dbeafe}
+.chip.left_newer,.chip.right_newer{background:#fef08a}.chip.conflict{background:#fecaca}.chip.moved{background:#ddd6fe}
+footer{padding:6px 14px;background:#1f2937;color:#e5e7eb;font-size:12px}
+.hint{text-align:center;color:#9ca3af;padding:24px}
+dialog{border:1px solid #cbd5e1;border-radius:8px;padding:16px;min-width:420px}
+dialog label{display:block;margin:8px 0}

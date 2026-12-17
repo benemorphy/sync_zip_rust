@@ -1,0 +1,4 @@
+/target/
+*.log
+.proj_memory/
+selftest*/
