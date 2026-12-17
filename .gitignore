@@ -2,3 +2,5 @@
 *.log
 .proj_memory/
 selftest*/
+
+/target2/

@@ -21,7 +21,7 @@
       <input id="left" placeholder="C:\Users\me\docs" list="driveList">
       <datalist id="driveList"></datalist>
       <label>右侧：U盘 ZIP 文件</label>
-      <input id="right" placeholder="E:\backup\docs.zip">
+      <input id="right" placeholder="E:\backup\docs.zip（不存在会自动创建）" list="driveList">
       <button id="btnSwap" title="交换两侧">⇄</button>
       <select id="variant">
         <option value="two_way">双向 Two way</option>
@@ -69,6 +69,16 @@
     <label>冲突策略 <select id="conflictPolicy"><option value="skip">跳过冲突</option><option value="prefer_left">用左侧</option><option value="prefer_right">用右侧</option><option value="keep_both">保留双方</option></select></label>
     <label>时间容差(秒) <input type="number" id="timeTolerance" value="2" min="0" max="10"></label>
     <menu><button value="ok">确定</button></menu>
+  </form>
+</dialog>
+<dialog id="confirmDlg">
+  <form method="dialog">
+    <h3>确认同步</h3>
+    <p id="confirmMsg" style="white-space:pre-wrap;word-break:break-all"></p>
+    <menu>
+      <button value="cancel">取消</button>
+      <button value="ok" class="primary">确定</button>
+    </menu>
   </form>
 </dialog>
 <script src="/app.js"></script>

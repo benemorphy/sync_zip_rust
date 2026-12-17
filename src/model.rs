@@ -147,6 +147,7 @@ pub struct SyncSummary {
     pub versioned: usize,
     pub bytes_written: u64,
     pub zip_rebuilt: bool,
+    pub created_zip: bool,
     pub zip_size_before: u64,
     pub zip_size_after: u64,
     pub elapsed_ms: u128,

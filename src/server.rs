@@ -78,7 +78,8 @@ fn handle(mut s: TcpStream) -> std::io::Result<()> {
         }
         ("POST", "/api/compare") => match serde_json::from_slice::<CompareRequest>(&body) {
             Ok(req) => {
-                let lp = PathBuf::from(&req.left); let rp = PathBuf::from(&req.right);
+                let lp = PathBuf::from(req.left.trim().trim_matches('"'));
+                let rp = crate::sync::normalize_zip_path(Path::new(&req.right));
                 match compare(&lp, &rp, &req.settings) {
                     Ok(resp) => json_ok(&resp),
                     Err(e) => bad(&e),
@@ -88,7 +89,8 @@ fn handle(mut s: TcpStream) -> std::io::Result<()> {
         },
         ("POST", "/api/sync") => match serde_json::from_slice::<SyncRequest>(&body) {
             Ok(req) => {
-                let lp = PathBuf::from(&req.left); let rp = PathBuf::from(&req.right);
+                let lp = PathBuf::from(req.left.trim().trim_matches('"'));
+                let rp = crate::sync::normalize_zip_path(Path::new(&req.right));
                 let _g = SYNC_LOCK.lock();
                 match run_sync(&lp, &rp, &req.settings) {
                     Ok(sum) => json_ok(&sum),

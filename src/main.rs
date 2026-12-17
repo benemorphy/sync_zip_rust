@@ -32,8 +32,8 @@ fn main() {
             "--compare" | "--sync" => {
                 let mode = args[1].clone();
                 if args.len() < 4 { usage(); std::process::exit(2); }
-                let left = PathBuf::from(&args[2]);
-                let right = PathBuf::from(&args[3]);
+                let left = PathBuf::from(args[2].trim().trim_matches('"'));
+                let right = sync::normalize_zip_path(std::path::Path::new(&args[3]));
                 let mut settings = model::PairSettings::default();
                 let mut json = false;
                 let mut i = 4;

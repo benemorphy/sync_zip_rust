@@ -9,7 +9,7 @@ use crate::zipfs::{read_zip_index, ZipIndex};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
 
@@ -50,8 +50,28 @@ fn copy_file_to_local(from: &Path, to: &Path, mtime: i64) -> io::Result<()> {
     Ok(())
 }
 
+/// Normalize the right-side zip path: trim quotes/spaces, auto-append `.zip` when missing,
+/// and resolve relative paths against the current directory.
+pub fn normalize_zip_path(p: &Path) -> PathBuf {
+    let s = p.to_string_lossy().trim().trim_matches('"').trim().to_string();
+    let mut pb = PathBuf::from(&s);
+    if pb.is_relative() {
+        let base = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf()))
+            .or_else(|| std::env::current_dir().ok()).unwrap_or_else(|| PathBuf::from("."));
+        pb = base.join(pb);
+    }
+    // 已存在的文件（即使没有 .zip 后缀，例如 2025_高工）保持原样，不改为 .zip
+    if pb.exists() { return pb; }
+    // 不存在且没有扩展名时自动补 .zip
+    if pb.extension().is_none() && pb.file_name().is_some() {
+        let mut n = pb.into_os_string(); n.push(".zip"); pb = PathBuf::from(n);
+    }
+    pb
+}
+
 pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<SyncSummary, String> {
     let t0 = std::time::Instant::now();
+    let right_zip = &normalize_zip_path(right_zip);
     let cmp = compare(left_dir, right_zip, s)?;
     let mut ops: Vec<RunOp> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
@@ -193,6 +213,11 @@ pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<S
         // (to_zip already in skip)
 
         let tmp_path = std::path::PathBuf::from(format!("{}.szr_new", right_zip.to_string_lossy()));
+        if let Some(parent) = right_zip.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent).map_err(|e| format!("创建 ZIP 所在目录失败 {}: {}", parent.display(), e))?;
+            }
+        }
         {
             let out = File::create(&tmp_path).map_err(|e| format!("创建临时 zip 失败: {}", e))?;
             let mut zw = ZipWriter::new(out);
@@ -283,7 +308,8 @@ pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<S
     st.last_sync = Some(state::LastSync { run_id, ts_unix: timeutil::now_unix(), ok: true, variant: format!("{:?}", s.sync_variant) });
     let summary = SyncSummary {
         run_id, copied_l2r, copied_r2l, deleted_left, deleted_right: zip_drop.len(), renamed: zip_renames.len() + renamed_local,
-        conflicts_skipped, versioned, bytes_written, zip_rebuilt, zip_size_before: old_size, zip_size_after: new_size,
+        conflicts_skipped, versioned, bytes_written, zip_rebuilt, created_zip: !old_zip_exists && new_size > 0,
+        zip_size_before: old_size, zip_size_after: new_size,
         elapsed_ms: t0.elapsed().as_millis(), notes: notes.clone(),
     };
     st.history.push(RunRecord { run_id, started_unix: timeutil::now_unix(), finished_unix: timeutil::now_unix(),

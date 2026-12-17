@@ -72,8 +72,9 @@ async function loadDrives() {
 }
 
 async function doCompare() {
-  const left = $('left').value.trim(), right = $('right').value.trim();
+  const left = $('left').value.trim(); let right = $('right').value.trim();
   if (!left || !right) { $('stats').textContent = '请先填写左侧文件夹和右侧 zip 路径'; return; }
+  right = normRight(right);
   $('stats').textContent = '比较中...';
   const t0 = performance.now();
   const resp = await fetch('/api/compare', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ left, right, settings: settings() }) });
@@ -85,15 +86,41 @@ async function doCompare() {
   $('statusbar').textContent = `比较完成: ${data.rows.length} 行, ${(performance.now()-t0).toFixed(0)} ms`;
 }
 
+function uiConfirm(msg) {
+  return new Promise((resolve) => {
+    const dlg = $('confirmDlg');
+    if (!dlg || typeof dlg.showModal !== 'function') { resolve(window.confirm(msg)); return; }
+    $('confirmMsg').textContent = msg;
+    dlg.returnValue = '';
+    const onClose = () => { dlg.removeEventListener('close', onClose); resolve(dlg.returnValue === 'ok'); };
+    dlg.addEventListener('close', onClose);
+    dlg.showModal();
+  });
+}
+
+function normRight(v) {
+  // 右侧必须是 zip 路径；无扩展名时自动补 .zip 并回写到输入框
+  let s = v.trim();
+  if (!s) return s;
+  if (!/\.zip$/i.test(s)) {
+    if (/\.\w+$/.test(s) === false) { s = s + '.zip'; }
+  }
+  if ($('right').value.trim() !== s) $('right').value = s;
+  return s;
+}
+
 async function doSync() {
-  const left = $('left').value.trim(), right = $('right').value.trim();
+  const left = $('left').value.trim(); let right = $('right').value.trim();
   if (!left || !right) { $('stats').textContent = '请先填写左侧文件夹和右侧 zip 路径'; return; }
-  if (!confirm('开始同步？左侧: ' + left + '\n右侧: ' + right)) return;
+  right = normRight(right);
+  const msg = '开始同步？\n左侧: ' + left + '\n右侧: ' + right;
+  if (!(await uiConfirm(msg))) return;
   $('stats').textContent = '正在同步...';
   const resp = await fetch('/api/sync', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ left, right, settings: settings() }) });
   const data = await resp.json();
   if (!resp.ok) { $('stats').textContent = '同步错误: ' + data.error; return; }
-  $('statusbar').textContent = `同步完成 run#${data.run_id}: 左→ZIP ${data.copied_l2r}, ZIP→左 ${data.copied_r2l}, 删除 ${data.deleted_left}/${data.deleted_right}, 重命名 ${data.renamed}, 版本 ${data.versioned}, 用时 ${data.elapsed_ms} ms`;
+  const created = data.created_zip ? '（已创建新 ZIP）' : '';
+  $('statusbar').textContent = `同步完成 run#${data.run_id}${created}: 左→ZIP ${data.copied_l2r}, ZIP→左 ${data.copied_r2l}, 删除 ${data.deleted_left}/${data.deleted_right}, 重命名 ${data.renamed}, 版本 ${data.versioned}, 用时 ${data.elapsed_ms} ms → ${data.right_zip || right}`;
   await doCompare();
 }
 
