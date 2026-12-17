@@ -107,7 +107,7 @@ fn handle(mut s: TcpStream) -> std::io::Result<()> {
         _ => (404, "text/plain; charset=utf-8", b"not found".to_vec()),
     };
 
-    let head = format!("HTTP/1.1 {} OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", status, ctype, data.len());
+    let head = format!("HTTP/1.1 {} OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", status, ctype, data.len());
     s.write_all(head.as_bytes())?;
     s.write_all(&data)?;
     Ok(())
