@@ -52,21 +52,10 @@ fn copy_file_to_local(from: &Path, to: &Path, mtime: i64) -> io::Result<()> {
 
 /// Normalize the right-side zip path: trim quotes/spaces, auto-append `.zip` when missing,
 /// and resolve relative paths against the current directory.
+/// 使用用户输入的原始路径：只去掉首尾空白和引号，不自动改名、不补 .zip。
 pub fn normalize_zip_path(p: &Path) -> PathBuf {
     let s = p.to_string_lossy().trim().trim_matches('"').trim().to_string();
-    let mut pb = PathBuf::from(&s);
-    if pb.is_relative() {
-        let base = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf()))
-            .or_else(|| std::env::current_dir().ok()).unwrap_or_else(|| PathBuf::from("."));
-        pb = base.join(pb);
-    }
-    // 已存在的文件（即使没有 .zip 后缀，例如 2025_高工）保持原样，不改为 .zip
-    if pb.exists() { return pb; }
-    // 不存在且没有扩展名时自动补 .zip
-    if pb.extension().is_none() && pb.file_name().is_some() {
-        let mut n = pb.into_os_string(); n.push(".zip"); pb = PathBuf::from(n);
-    }
-    pb
+    PathBuf::from(s)
 }
 
 pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<SyncSummary, String> {

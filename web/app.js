@@ -99,14 +99,8 @@ function uiConfirm(msg) {
 }
 
 function normRight(v) {
-  // 右侧必须是 zip 路径；无扩展名时自动补 .zip 并回写到输入框
-  let s = v.trim();
-  if (!s) return s;
-  if (!/\.zip$/i.test(s)) {
-    if (/\.\w+$/.test(s) === false) { s = s + '.zip'; }
-  }
-  if ($('right').value.trim() !== s) $('right').value = s;
-  return s;
+  // 用户输入什么就用什么：不自动补 .zip，也不回写输入框
+  return v.trim();
 }
 
 function showBanner(cls, text) {
