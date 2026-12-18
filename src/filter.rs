@@ -6,8 +6,8 @@ pub fn normalize_rel(rel: &str) -> String {
 }
 
 fn glob_match(pat: &str, text: &str) -> bool {
-    let p: Vec<char> = pat.chars().collect();
-    let t: Vec<char> = text.chars().collect();
+    let p: Vec<char> = pat.to_lowercase().chars().collect();
+    let t: Vec<char> = text.to_lowercase().chars().collect();
     fn go(p: &[char], t: &[char]) -> bool {
         if p.is_empty() { return t.is_empty(); }
         match p[0] {
@@ -31,13 +31,13 @@ fn glob_match(pat: &str, text: &str) -> bool {
 }
 
 fn pattern_matches(pat: &str, rel: &str, is_dir: bool) -> bool {
+    let anchored = pat.starts_with('/');
     let raw = pat.replace('\\', "/");
-    let anchored = raw.starts_with('/');
     let p = raw.trim_start_matches('/').to_string();
     if p.is_empty() { return false; }
     if p.ends_with('/') {
         // directory pattern (e.g. \\SubFolder\\ or /docs/): matches the dir and everything below it
-        let d = p.trim_end_matches('/').to_string();
+        let d = p.trim_end_matches('/').to_lowercase();
         if d.is_empty() { return true; }
         let prefix = format!("{}/", d);
         if rel == d || rel.starts_with(&prefix) { return true; }
@@ -71,7 +71,7 @@ fn pattern_matches(pat: &str, rel: &str, is_dir: bool) -> bool {
 }
 
 pub fn is_included(include: &[String], exclude: &[String], rel: &str, is_dir: bool) -> bool {
-    let rel = normalize_rel(rel);
+    let rel = normalize_rel(rel).to_lowercase();
     if exclude.iter().any(|p| !p.trim().is_empty() && pattern_matches(p.trim(), &rel, is_dir)) {
         return false;
     }
@@ -101,5 +101,8 @@ mod tests {
         assert!(!is_included(&[], &exc2, "docs/SubFolder/a.txt", false));
         assert!(is_included(&[], &exc2, "SubFolder2/a.txt", false));
         assert!(!is_included(&[], &exc2, "x/skip.tmp", false));
+        // case-insensitive
+        assert!(!is_included(&[], &vec!["*.tmp".to_string()], "B.TMP", false));
+        assert!(!is_included(&[], &vec!["\\subfolder\\".to_string()], "SUBFOLDER/a.txt", false));
     }
 }

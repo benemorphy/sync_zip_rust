@@ -19,7 +19,13 @@ pub struct FilterSettings {
 }
 
 impl Default for FilterSettings {
-    fn default() -> Self { FilterSettings { include: vec![], exclude: vec![] } }
+    fn default() -> Self {
+        FilterSettings {
+            include: vec![],
+            // PRD §4.3 default excludes
+            exclude: vec!["*.tmp".into(), "~$*".into(), ".DS_Store".into(), "Thumbs.db".into(), "desktop.ini".into()],
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

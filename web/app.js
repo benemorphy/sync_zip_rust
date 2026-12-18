@@ -8,8 +8,8 @@ function settings() {
     conflict_policy: $('conflictPolicy').value,
     time_tolerance_secs: parseInt($('timeTolerance').value || '2', 10),
     filter: {
-      include: $('include').value.split(/[;\n]/).map(s => s.trim()).filter(Boolean),
-      exclude: $('exclude').value.split(/[;\n]/).map(s => s.trim()).filter(Boolean),
+      include: $('include').value.split(/[;|\n]/).map(s => s.trim()).filter(Boolean),
+      exclude: $('exclude').value.split(/[;|\n]/).map(s => s.trim()).filter(Boolean),
     },
     zip: {
       compression: $('zipCompression').value,

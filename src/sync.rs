@@ -71,6 +71,17 @@ pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<S
 
 fn run_sync_inner(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<SyncSummary, String> {
     let t0 = std::time::Instant::now();
+    // crash recovery: if a previous run died between renaming the old zip away and renaming the new one in,
+    // restore the backup; also drop a stale temp zip from an aborted run.
+    {
+        let bak_old = std::path::PathBuf::from(format!("{}.szr_old", right_zip.to_string_lossy()));
+        if !right_zip.exists() && bak_old.exists() {
+            let _ = fs::rename(&bak_old, right_zip);
+        }
+        let tmp_old = std::path::PathBuf::from(format!("{}.szr_new", right_zip.to_string_lossy()));
+        if tmp_old.exists() { let _ = fs::remove_file(&tmp_old); }
+        if right_zip.exists() && bak_old.exists() { let _ = fs::remove_file(&bak_old); }
+    }
     let right_zip = &normalize_zip_path(right_zip);
     progress::phase("比较文件夹与 ZIP", 1);
     let cmp = compare(left_dir, right_zip, s)?;
@@ -292,7 +303,8 @@ fn run_sync_inner(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result
                 let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
                 let _ = zw.add_directory(format!("{}/", d.trim_end_matches('/')), opts);
             }
-            zw.finish().map_err(|e| format!("完成 zip 失败: {}", e))?;
+            let zf_out = zw.finish().map_err(|e| format!("完成 zip 失败: {}", e))?;
+            let _ = zf_out.sync_all();
         }
         // atomic replace
         if s.zip.write_zip_backup && old_zip_exists {

@@ -31,6 +31,18 @@ pub fn normalize_rel(p: &str) -> String {
     s.trim_start_matches("./").trim_start_matches('/').to_string()
 }
 
+/// Reject paths that could escape the root (zip-slip guard).
+pub fn is_safe_rel(rel: &str) -> bool {
+    let r = rel.replace('\\', "/");
+    if r.starts_with('/') { return false; }
+    if r.len() >= 2 && r.as_bytes()[1] == b':' { return false; }
+    for comp in r.split('/') {
+        if comp == ".." { return false; }
+        if comp.contains('\0') { return false; }
+    }
+    true
+}
+
 pub fn join_rel(root: &Path, rel: &str) -> PathBuf {
     let mut p = root.to_path_buf();
     for comp in rel.split('/') {

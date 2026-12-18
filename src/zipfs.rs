@@ -50,6 +50,7 @@ pub fn read_zip_index(zip_path: &Path) -> Result<ZipIndex, String> {
         let is_dir = file.is_dir() || raw_name.ends_with('/');
         let path = norm(&raw_name);
         if path.is_empty() { continue; }
+        if !crate::index::is_safe_rel(&path) { continue; }
         let mtime = match file.last_modified() {
             Some(dt) => timeutil::dos_to_unix(dt.datepart(), dt.timepart()),
             None => { has_mtime = false; 0 }
@@ -73,4 +74,17 @@ pub fn read_zip_index(zip_path: &Path) -> Result<ZipIndex, String> {
         }
     }
     Ok(ZipIndex { zip_path: zip_path.to_string_lossy().to_string(), zip_size, zip_mtime, entries, dirs, has_mtime })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::index::is_safe_rel;
+    #[test]
+    fn zip_slip_guard() {
+        assert!(is_safe_rel("a/b.txt"));
+        assert!(!is_safe_rel("../evil.txt"));
+        assert!(!is_safe_rel("a/../../evil.txt"));
+        assert!(!is_safe_rel("/abs/evil.txt"));
+        assert!(!is_safe_rel("C:/evil.txt"));
+    }
 }
