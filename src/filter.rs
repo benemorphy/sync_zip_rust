@@ -31,20 +31,42 @@ fn glob_match(pat: &str, text: &str) -> bool {
 }
 
 fn pattern_matches(pat: &str, rel: &str, is_dir: bool) -> bool {
-    let pat = pat.replace('\\', "/");
-    if let Some(rest) = pat.strip_prefix('/') {
-        // anchored
-        if glob_match(rest, rel) { return true; }
-    } else if !pat.contains('/') {
+    let raw = pat.replace('\\', "/");
+    let anchored = raw.starts_with('/');
+    let p = raw.trim_start_matches('/').to_string();
+    if p.is_empty() { return false; }
+    if p.ends_with('/') {
+        // directory pattern (e.g. \\SubFolder\\ or /docs/): matches the dir and everything below it
+        let d = p.trim_end_matches('/').to_string();
+        if d.is_empty() { return true; }
+        let prefix = format!("{}/", d);
+        if rel == d || rel.starts_with(&prefix) { return true; }
+        if !anchored {
+            let comps: Vec<&str> = rel.split('/').collect();
+            let dcomps: Vec<&str> = d.split('/').collect();
+            for start in 0..comps.len() {
+                if start + dcomps.len() <= comps.len()
+                    && (0..dcomps.len()).all(|k| glob_match(dcomps[k], comps[start + k]))
+                    && (start + dcomps.len() < comps.len() || is_dir || rel.ends_with(&d)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    if anchored {
+        return glob_match(&p, rel) || (is_dir && glob_match(&p, &format!("{}/", rel)));
+    }
+    if !p.contains('/') {
         // bare name pattern: match any component
         for comp in rel.split('/') {
-            if glob_match(&pat, comp) { return true; }
+            if glob_match(&p, comp) { return true; }
         }
-        if is_dir && glob_match(&pat, rel) { return true; }
-    } else if glob_match(&pat, rel) || glob_match(&format!("**/{}", pat), rel) {
+        if is_dir && glob_match(&p, rel) { return true; }
+    } else if glob_match(&p, rel) || glob_match(&format!("**/{}", p), rel) {
         return true;
     }
-    if is_dir && glob_match(&pat, &format!("{}/", rel)) { return true; }
+    if is_dir && glob_match(&p, &format!("{}/", rel)) { return true; }
     false
 }
 
@@ -71,5 +93,13 @@ mod tests {
         assert!(!is_included(&[], &exc, "a/x.bak", false));
         assert!(is_included(&[], &exc, "docs/readme.md", false));
         assert!(is_included(&[], &[], "**/x", false));
+        // directory-style patterns
+        let exc2 = vec!["\\SubFolder\\".to_string(), "*.tmp".to_string()];
+        assert!(!is_included(&[], &exc2, "SubFolder/a.txt", false));
+        assert!(!is_included(&[], &exc2, "SubFolder/deep/b.txt", false));
+        assert!(is_included(&[], &exc2, "docs/SubFolder/a.txt", false) == false);
+        assert!(!is_included(&[], &exc2, "docs/SubFolder/a.txt", false));
+        assert!(is_included(&[], &exc2, "SubFolder2/a.txt", false));
+        assert!(!is_included(&[], &exc2, "x/skip.tmp", false));
     }
 }

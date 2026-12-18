@@ -80,10 +80,15 @@ pub fn signature_of(root: &Path) -> String {
         !(name == ".sync_zip_rust" || name == ".sync_zip_rust_versions" || name == ".git")
     }) {
         if let Ok(e) = e {
+            let md = e.metadata().ok();
+            let m = md.as_ref().map(|m| mtime_ns(m)).unwrap_or(0);
+            let pth = e.path().to_string_lossy().replace('\\', "/");
             if e.file_type().is_dir() {
-                let md = e.metadata().ok();
-                let m = md.as_ref().map(|m| mtime_ns(m)).unwrap_or(0);
-                parts.push(format!("D|{}|{}", e.path().to_string_lossy().replace('\\', "/"), m));
+                parts.push(format!("D|{}|{}", pth, m));
+            } else {
+                // include size+mtime_ns so in-place file edits (dir mtime unchanged) invalidate the cache
+                let sz = md.as_ref().map(|x| x.len()).unwrap_or(0);
+                parts.push(format!("F|{}|{}|{}", pth, sz, m));
             }
         }
     }

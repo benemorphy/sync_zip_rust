@@ -105,13 +105,24 @@ pub fn compare(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<Co
             }
             (None, Some(z)) => {
                 if let Some(_b) = be {
-                    let a = match s.sync_variant { SyncVariant::Mirror => Action::DeleteRight, SyncVariant::Update => Action::CopyR2L, _ => Action::DeleteRight };
-                    let note = if a == Action::DeleteRight { "左侧已删除（传播删除）".into() } else { "左侧缺失，恢复".into() };
+                    let a = match s.sync_variant {
+                        SyncVariant::Mirror => Action::DeleteRight,
+                        SyncVariant::Update => Action::None, // 更新模式：不删除 zip 多余条目，也不拉回本地
+                        _ => Action::DeleteRight };
+                    let note = match (s.sync_variant.clone(), &a) {
+                        (SyncVariant::Update, _) => "更新模式：右侧多余条目保持不动".to_string(),
+                        (_, Action::DeleteRight) => "左侧已删除（传播删除）".to_string(),
+                        _ => "左侧缺失，恢复".to_string(),
+                    };
                     (Category::OnlyRight, a, note)
                 } else {
                     let _ = z;
-                    let a = match s.sync_variant { SyncVariant::Mirror => Action::DeleteRight, _ => Action::CopyR2L };
-                    let note = if a == Action::DeleteRight { "仅右侧存在（镜像左侧）".into() } else { String::new() };
+                    let a = match s.sync_variant { SyncVariant::Mirror => Action::DeleteRight, SyncVariant::Update => Action::None, _ => Action::CopyR2L };
+                    let note = match &a {
+                        Action::DeleteRight => "仅右侧存在（镜像左侧）".to_string(),
+                        Action::None => "更新模式：仅右侧存在，保持不动".to_string(),
+                        _ => String::new(),
+                    };
                     (Category::OnlyRight, a, note)
                 }
             }
@@ -259,6 +270,8 @@ fn base_name(p: &str) -> String {
 fn act_newer(left_newer: bool, s: &PairSettings) -> Action {
     match s.sync_variant {
         SyncVariant::Mirror => Action::CopyL2R,
+        // Update: only left new/updated files are written to zip; never copy zip -> local
+        SyncVariant::Update => if left_newer { Action::CopyL2R } else { Action::None },
         _ => if left_newer { Action::CopyL2R } else { Action::CopyR2L },
     }
 }

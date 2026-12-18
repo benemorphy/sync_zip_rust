@@ -136,18 +136,12 @@ fn run_sync_inner(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result
             let rel = normalize_rel(path);
             let target = join_rel(left_dir, &rel);
             if s.versioning && target.exists() {
-                if let Some(ze) = zidx_old.entries.get(&rel) {
-                    if let Ok(mut zf) = ar.by_index(ze.index) {
-                        let vp = state::version_path(left_dir, run_id, &rel);
-                        if let Some(d) = vp.parent() { let _ = fs::create_dir_all(d); }
-                        let mut buf = Vec::new();
-                        if std::io::copy(&mut zf, &mut buf).is_ok() {
-                            if fs::write(&vp, &buf).is_ok() {
-                                versioned += 1;
-                                notes.push(format!("版本已保留: {} -> {}", rel, vp.display()));
-                            }
-                        }
-                    }
+                // 覆盖前把「旧本地文件」存入版本文件夹（timestamp_file 命名）
+                let vp = state::version_ts_path(left_dir, run_id, &rel, timeutil::now_unix());
+                if let Some(d) = vp.parent() { let _ = fs::create_dir_all(d); }
+                if fs::copy(win_long(&target), win_long(&vp)).is_ok() {
+                    versioned += 1;
+                    notes.push(format!("版本已保留: {} -> {}", rel, vp.display()));
                 }
             }
             let ze = match zidx_old.entries.get(&rel) { Some(z) => z.clone(), None => continue };
@@ -175,7 +169,7 @@ fn run_sync_inner(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result
         let target = join_rel(left_dir, rel);
         if target.exists() {
             if s.versioning {
-                let vp = state::version_path(left_dir, run_id, rel);
+                let vp = state::version_ts_path(left_dir, run_id, rel, timeutil::now_unix());
                 if let Some(d) = vp.parent() { let _ = fs::create_dir_all(d); }
                 if fs::copy(win_long(&target), win_long(&vp)).is_ok() { versioned += 1; }
             }
@@ -196,6 +190,34 @@ fn run_sync_inner(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result
                 renamed_local += 1;
                 progress::tick(to);
                 ops.push(RunOp { action: "rename_local".into(), path: to.clone(), from: Some(from.clone()), ok: true, note: String::new() });
+            }
+        }
+    }
+
+    // ---- 2.5) versioning for zip-side overwritten/deleted entries ----
+    if s.versioning && old_zip_exists && (!to_zip.is_empty() || !zip_drop.is_empty() || !zip_renames.is_empty()) {
+        let mut vpaths: Vec<(String, usize)> = Vec::new();
+        for rel in to_zip.keys() {
+            if let Some(ze) = zidx_old.entries.get(rel) { if !ze.is_dir { vpaths.push((rel.clone(), ze.index)); } }
+        }
+        for rel in zip_drop.iter() {
+            if let Some(ze) = zidx_old.entries.get(rel) { if !ze.is_dir { vpaths.push((rel.clone(), ze.index)); } }
+        }
+        if !vpaths.is_empty() {
+            if let Ok(f) = File::open(right_zip) {
+                if let Ok(mut ar) = ZipArchive::new(f) {
+                    for (rel, idx) in vpaths {
+                        if let Ok(mut zf) = ar.by_index(idx) {
+                            let vp = state::version_ts_path(left_dir, run_id, &rel, timeutil::now_unix());
+                            if let Some(d) = vp.parent() { let _ = fs::create_dir_all(d); }
+                            let mut buf = Vec::new();
+                            if std::io::copy(&mut zf, &mut buf).is_ok() && fs::write(win_long(&vp), &buf).is_ok() {
+                                versioned += 1;
+                                notes.push(format!("版本已保留(zip旧条目): {} -> {}", rel, vp.display()));
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -298,12 +320,16 @@ fn run_sync_inner(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result
     };
     let (lidx_new, _) = crate::index::load_or_scan_hit(left_dir).map_err(|e| format!("扫描本地失败: {}", e))?;
     let mut st = state::load(left_dir, right_zip).unwrap_or_else(|| state::new_state(left_dir, right_zip));
+    let conflict_paths: BTreeSet<String> = cmp.rows.iter()
+        .filter(|r| r.category == Category::Conflict && r.action == Action::Conflict)
+        .map(|r| r.path.clone()).collect();
     st.run_counter = run_id;
     st.zip_identity = ZipIdentity { size: new_size, mtime: zidx_new.zip_mtime, entry_count: zidx_new.entries.len() };
     let mut new_base: BTreeMap<String, BaseEntry> = BTreeMap::new();
     // base = what both sides agree on after sync: prefer local entry (exists) + zip crc
     for (path, ze) in zidx_new.entries.iter() {
         if ze.is_dir { continue; }
+        if conflict_paths.contains(path) { continue; } // 冲突未解决：保留旧基线
         if let Some(le) = lidx_new.entries.get(path) {
             if le.is_dir { continue; }
             new_base.insert(path.clone(), BaseEntry { size: le.size, mtime: le.mtime, crc32: Some(ze.crc32),
@@ -313,7 +339,7 @@ fn run_sync_inner(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result
     for (path, le) in lidx_new.entries.iter() {
         if le.is_dir { continue; }
         if !new_base.contains_key(path) {
-            // left-only file (e.g. conflict skipped or excluded): keep base entry if existed
+            // left-only file / unresolved conflict: keep previous base entry if existed
             if let Some(b) = st.base.get(path) { new_base.insert(path.clone(), b.clone()); }
         }
     }

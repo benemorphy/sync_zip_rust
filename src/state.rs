@@ -152,3 +152,23 @@ pub fn version_dir(left: &Path, run_id: u64) -> PathBuf {
 pub fn version_path(left: &Path, run_id: u64, rel: &str) -> PathBuf {
     join_rel(&version_dir(left, run_id), rel)
 }
+
+/// `timestamp_file` naming: insert `YYYYMMDD_HHMMSS` before the file extension.
+pub fn timestamp_file_name(rel: &str, ts_unix: i64) -> String {
+    let (y, mo, d, h, mi, s) = crate::timeutil::unix_to_local(ts_unix);
+    let stamp = format!("{:04}{:02}{:02}_{:02}{:02}{:02}", y, mo, d, h, mi, s);
+    let (dir, name) = match rel.rfind('/') {
+        Some(i) => (&rel[..i + 1], &rel[i + 1..]),
+        None => ("", rel),
+    };
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    };
+    format!("{}{}.{}{}", dir, stem, stamp, ext)
+}
+
+/// Version file path using timestamp_file naming under <left>/.sync_zip_rust_versions/run-NNNN/
+pub fn version_ts_path(left: &Path, run_id: u64, rel: &str, ts_unix: i64) -> PathBuf {
+    join_rel(&version_dir(left, run_id), &timestamp_file_name(rel, ts_unix))
+}
