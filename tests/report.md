@@ -1,9 +1,9 @@
 # sync_zip_rust 端到端验收报告（QA）
 
-- 日期：2026-12-18 13:09:30
-- 被测程序：`D:\open_claw_agent\sync_zip_rust\target\release\sync_zip_rust.exe`（文件 mtime 2026-12-18 13:09:20，1385984 bytes）
+- 日期：2026-12-18 13:10:22
+- 被测程序：`D:\open_claw_agent\sync_zip_rust\target\release\sync_zip_rust.exe`（文件 mtime 2026-12-18 13:10:09，1394688 bytes）
 - 测试脚本：`D:\open_claw_agent\sync_zip_rust\tests\e2e_test.py`
-- 临时工作目录（全部夹具仅在此）：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_130927`
+- 临时工作目录（全部夹具仅在此）：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_131018`
 - 未触碰 `D:\00synchronize\minus`、`G:`；未修改被测仓库任何源码/数据。
 - 总计：测试组 8/8 通过；断言 47/47 通过。
 
@@ -22,38 +22,38 @@
 
 ## T1 [PASS] PRD §7.1 镜像同步：空 zip ↔ 本地文件夹
 
-- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_130927\t1`
+- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_131018\t1`
 
 | 状态 | 断言 | 证据 |
 |---|---|---|
 | PASS | 同步前 compare：空 zip 下全部文件为 only_left | `rc=1 summary={'total': 5, 'equal': 0, 'only_left': 5, 'only_right': 0, 'left_newer': 0, 'right_newer': 0, 'conflict': 0, 'moves': 0} stderr=` |
-| PASS | mirror 首次同步：复制全部文件并重建 zip（copied_l2r=5, zip_rebuilt=true） | `rc=0 summary={"run_id": 1, "copied_l2r": 5, "copied_r2l": 0, "deleted_left": 0, "deleted_right": 0, "renamed": 0, "conflicts_skipped": 0, "versioned": 0, "bytes_written": 9770, "zip_rebuilt": true, "created_zip": false, "zip_size_before": 22, "zip_size_after": 966, "elapsed_ms": 134, "notes": []}` |
+| PASS | mirror 首次同步：复制全部文件并重建 zip（copied_l2r=5, zip_rebuilt=true） | `rc=0 summary={"run_id": 1, "copied_l2r": 5, "copied_r2l": 0, "deleted_left": 0, "deleted_right": 0, "renamed": 0, "conflicts_skipped": 0, "versioned": 0, "bytes_written": 9770, "zip_rebuilt": true, "created_zip": false, "zip_size_before": 22, "zip_size_after": 966, "elapsed_ms": 148, "notes": []}` |
 | PASS | zip 条目集合 == 本地文件集合 | `zip=['empty.txt', 'hello.txt', 'sub/a.txt', 'sub/deep/rand.bin', '中文资料/说明.txt'] local=['empty.txt', 'hello.txt', 'sub/a.txt', 'sub/deep/rand.bin', '中文资料/说明.txt']` |
 | PASS | 每个条目 size / CRC32 / mtime(容差2s) 与本地一致 | `mismatches=[] n=5` |
 | PASS | 再次 compare：全部 Equal（only_left/right/conflict=0） | `rc=0 summary={'total': 5, 'equal': 5, 'only_left': 0, 'only_right': 0, 'left_newer': 0, 'right_newer': 0, 'conflict': 0, 'moves': 0}` |
 
 ## T2 [PASS] PRD §7.2 修改/删除镜像同步 + 未变更条目 raw-copy
 
-- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_130927\t2`
+- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_131018\t2`
 
 | 状态 | 断言 | 证据 |
 |---|---|---|
 | PASS | 基线 mirror 同步成功（4 文件） | `rc=0 summary=4` |
 | PASS | 测试前提：keep.txt 以 Deflate 压缩且压缩后更小（重压缩可被字节级检出） | `info={'method': 8, 'size': 4805, 'csize': 51}` |
 | PASS | 原地修改本地文件（大小/内容/mtime 改变，父目录 mtime 不变）后 compare 立即检出变更（本地索引缓存失效） | `row={'category': 'left_newer', 'action': 'copy_l2_r', 'left_size': 6000, 'right_size': 1600} index_cache_exists=True` |
-| PASS | 修改 modify.txt 后 mirror 同步：仅该条目被更新（copied_l2r=1，CRC/大小为新内容） | `rc=0 summary={"run_id": 2, "copied_l2r": 1, "copied_r2l": 0, "deleted_left": 0, "deleted_right": 0, "renamed": 0, "conflicts_skipped": 0, "versioned": 0, "bytes_written": 6000, "zip_rebuilt": true, "created_zip": false, "zip_size_before": 533, "zip_size_after": 550, "elapsed_ms": 117, "notes": []} entry_crc=a742ced7 expect=a742ced7` |
+| PASS | 修改 modify.txt 后 mirror 同步：仅该条目被更新（copied_l2r=1，CRC/大小为新内容） | `rc=0 summary={"run_id": 2, "copied_l2r": 1, "copied_r2l": 0, "deleted_left": 0, "deleted_right": 0, "renamed": 0, "conflicts_skipped": 0, "versioned": 0, "bytes_written": 6000, "zip_rebuilt": true, "created_zip": false, "zip_size_before": 533, "zip_size_after": 550, "elapsed_ms": 108, "notes": []} entry_crc=a742ced7 expect=a742ced7` |
 | PASS | 未变更条目保持原始压缩数据（raw compressed bytes / CRC / csize / date_time 全等） | `identical=['keep.txt', 'other.txt', 'delme.txt'] changed=[] keep raw len=51` |
 | PASS | 本地删除 delme.txt 后 mirror 同步：zip 条目被删除 | `rc=0 deleted_right=1 zip_names=['keep.txt', 'modify.txt', 'other.txt']` |
 | PASS | 同步后 compare 全部 Equal | `summary={'total': 3, 'equal': 3, 'only_left': 0, 'only_right': 0, 'left_newer': 0, 'right_newer': 0, 'conflict': 0, 'moves': 0}` |
 
 ## T3 [PASS] PRD §7.3 双向同步（反向增/改/删）+ 冲突默认不覆盖
 
-- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_130927\t3`
+- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_131018\t3`
 
 | 状态 | 断言 | 证据 |
 |---|---|---|
-| PASS | 双向模式基线同步（首次） | `rc=0 summary={"run_id": 1, "copied_l2r": 4, "copied_r2l": 0, "deleted_left": 0, "deleted_right": 0, "renamed": 0, "conflicts_skipped": 0, "versioned": 0, "bytes_written": 1450, "zip_rebuilt": true, "created_zip": false, "zip_size_before": 22, "zip_size_after": 498, "elapsed_ms": 110, "notes": []}` |
-| PASS | compare 识别 zip 新增 new_from_zip.txt → action=copy_r2_l | `row={'path': 'new_from_zip.txt', 'name': 'new_from_zip.txt', 'is_dir': False, 'left_size': None, 'left_mtime': None, 'right_size': 680, 'right_mtime': 1797570588, 'right_crc': 3957340072, 'right_compressed': 26, 'category': 'only_right', 'action': 'copy_r2_l', 'note': ''}` |
+| PASS | 双向模式基线同步（首次） | `rc=0 summary={"run_id": 1, "copied_l2r": 4, "copied_r2l": 0, "deleted_left": 0, "deleted_right": 0, "renamed": 0, "conflicts_skipped": 0, "versioned": 0, "bytes_written": 1450, "zip_rebuilt": true, "created_zip": false, "zip_size_before": 22, "zip_size_after": 498, "elapsed_ms": 93, "notes": []}` |
+| PASS | compare 识别 zip 新增 new_from_zip.txt → action=copy_r2_l | `row={'path': 'new_from_zip.txt', 'name': 'new_from_zip.txt', 'is_dir': False, 'left_size': None, 'left_mtime': None, 'right_size': 680, 'right_mtime': 1797570638, 'right_crc': 3957340072, 'right_compressed': 26, 'category': 'only_right', 'action': 'copy_r2_l', 'note': ''}` |
 | PASS | compare 识别 zip 修改 upd.txt → right_newer/copy_r2_l | `row={'category': 'right_newer', 'action': 'copy_r2_l', 'note': '按基线：仅右侧变化'}` |
 | PASS | compare 识别 zip 删除 del.txt → action=delete_left | `row={'category': 'only_left', 'action': 'delete_left', 'note': '右侧已删除（传播删除）'}` |
 | PASS | 两侧同时修改同一文件 → Conflict / action=conflict | `row={'category': 'conflict', 'action': 'conflict', 'note': '两侧均有变化'} summary={'total': 5, 'equal': 1, 'only_left': 1, 'only_right': 1, 'left_newer': 0, 'right_newer': 1, 'conflict': 1, 'moves': 0}` |
@@ -66,19 +66,19 @@
 
 ## T4 [PASS] PRD §7.4 更新模式不删除 zip 右侧多余条目
 
-- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_130927\t4`
+- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_131018\t4`
 - 观察：left_after=['a.txt', 'b.txt']
 
 | 状态 | 断言 | 证据 |
 |---|---|---|
-| PASS | update 模式：zip 右侧多余条目 right_extra.txt 保留且内容完整，deleted_right=0 | `rc=0 summary={"run_id": 2, "copied_l2r": 1, "copied_r2l": 0, "deleted_left": 0, "deleted_right": 0, "renamed": 0, "conflicts_skipped": 0, "versioned": 0, "bytes_written": 1680, "zip_rebuilt": true, "created_zip": false, "zip_size_before": 339, "zip_size_after": 360, "elapsed_ms": 113, "notes": []} zip_names=['a.txt', 'b.txt', 'right_extra.txt']` |
+| PASS | update 模式：zip 右侧多余条目 right_extra.txt 保留且内容完整，deleted_right=0 | `rc=0 summary={"run_id": 2, "copied_l2r": 1, "copied_r2l": 0, "deleted_left": 0, "deleted_right": 0, "renamed": 0, "conflicts_skipped": 0, "versioned": 0, "bytes_written": 1680, "zip_rebuilt": true, "created_zip": false, "zip_size_before": 339, "zip_size_after": 360, "elapsed_ms": 99, "notes": []} zip_names=['a.txt', 'b.txt', 'right_extra.txt']` |
 | PASS | update 模式：左侧更新的 b.txt 写入 zip | `b_crc=b750310a expect=b750310a` |
 | PASS | update 模式：未变更 a.txt 保持原始压缩字节 | `raw_equal=True` |
-| PASS | update 模式（PRD §4.1：只把左侧新增/更新写入 zip；不删除 zip 多余）不应把 zip 多余条目拉到本地 | `left_after=['a.txt', 'b.txt'] summary={"run_id": 2, "copied_l2r": 1, "copied_r2l": 0, "deleted_left": 0, "deleted_right": 0, "renamed": 0, "conflicts_skipped": 0, "versioned": 0, "bytes_written": 1680, "zip_rebuilt": true, "created_zip": false, "zip_size_before": 339, "zip_size_after": 360, "elapsed_ms": 113, "notes": []}` |
+| PASS | update 模式（PRD §4.1：只把左侧新增/更新写入 zip；不删除 zip 多余）不应把 zip 多余条目拉到本地 | `left_after=['a.txt', 'b.txt'] summary={"run_id": 2, "copied_l2r": 1, "copied_r2l": 0, "deleted_left": 0, "deleted_right": 0, "renamed": 0, "conflicts_skipped": 0, "versioned": 0, "bytes_written": 1680, "zip_rebuilt": true, "created_zip": false, "zip_size_before": 339, "zip_size_after": 360, "elapsed_ms": 99, "notes": []}` |
 
 ## T5 [PASS] PRD §7.5 按内容比较（中央目录 CRC）
 
-- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_130927\t5`
+- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_131018\t5`
 
 | 状态 | 断言 | 证据 |
 |---|---|---|
@@ -90,7 +90,7 @@
 
 ## T6 [PASS] PRD §7.6 过滤器：*.tmp 与 \SubFolder\（经 HTTP API，CLI 无 filter 参数）
 
-- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_130927\t6`
+- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_131018\t6`
 
 | 状态 | 断言 | 证据 |
 |---|---|---|
@@ -102,19 +102,19 @@
 
 ## T7 [PASS] PRD §7.7 版本管理：覆盖/删除文件进版本文件夹 + timestamp_file 命名
 
-- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_130927\t7`
+- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_131018\t7`
 
 | 状态 | 断言 | 证据 |
 |---|---|---|
 | PASS | 双向基线同步完成 | `rc=0 run_id=1` |
-| PASS | 带 --versioning 同步后存在版本文件夹并保存了被覆盖/删除的文件 | `rc=0 summary_versioned=2 version_files=['.sync_zip_rust_versions/run-0002/gone.20261218_130929.txt', '.sync_zip_rust_versions/run-0002/v.20261218_130929.txt'] notes=['版本已保留: v.txt -> D:\\open_claw_agent\\sync_zip_rust\\tests\\_work\\run_20261218_130927\\t7\\left\\.sync_zip_rust_versions\\run-0002\\v.20261218_130929.txt']` |
-| PASS | 覆盖前旧版本（本地 v1-local）被存入版本文件夹 | `v_saved={'.sync_zip_rust_versions/run-0002/v.20261218_130929.txt': b'v1-localv1-localv1-localv1-localv1-local'} local_now=b'v2-from-zipv2-from-zipv2-from-'` |
-| PASS | 版本文件命名符合 timestamp_file 规则（文件名含时间戳） | `version_files=['.sync_zip_rust_versions/run-0002/gone.20261218_130929.txt', '.sync_zip_rust_versions/run-0002/v.20261218_130929.txt']` |
-| PASS | 覆盖 zip 条目的旧版本（m1-local）进入版本文件夹 | `summary=1 version_files=['.sync_zip_rust_versions/run-0002/gone.20261218_130929.txt', '.sync_zip_rust_versions/run-0002/v.20261218_130929.txt', '.sync_zip_rust_versions/run-0003/m.20261218_130930.txt'] zip_m_crc_ok=True` |
+| PASS | 带 --versioning 同步后存在版本文件夹并保存了被覆盖/删除的文件 | `rc=0 summary_versioned=2 version_files=['.sync_zip_rust_versions/run-0002/gone.20261218_131021.txt', '.sync_zip_rust_versions/run-0002/v.20261218_131021.txt'] notes=['版本已保留: v.txt -> D:\\open_claw_agent\\sync_zip_rust\\tests\\_work\\run_20261218_131018\\t7\\left\\.sync_zip_rust_versions\\run-0002\\v.20261218_131021.txt']` |
+| PASS | 覆盖前旧版本（本地 v1-local）被存入版本文件夹 | `v_saved={'.sync_zip_rust_versions/run-0002/v.20261218_131021.txt': b'v1-localv1-localv1-localv1-localv1-local'} local_now=b'v2-from-zipv2-from-zipv2-from-'` |
+| PASS | 版本文件命名符合 timestamp_file 规则（文件名含时间戳） | `version_files=['.sync_zip_rust_versions/run-0002/gone.20261218_131021.txt', '.sync_zip_rust_versions/run-0002/v.20261218_131021.txt']` |
+| PASS | 覆盖 zip 条目的旧版本（m1-local）进入版本文件夹 | `summary=1 version_files=['.sync_zip_rust_versions/run-0002/gone.20261218_131021.txt', '.sync_zip_rust_versions/run-0002/v.20261218_131021.txt', '.sync_zip_rust_versions/run-0003/m.20261218_131021.txt'] zip_m_crc_ok=True` |
 
 ## T8 [PASS] PRD §4.1/§7.2 移动/重命名检测且不重新压缩（raw copy）
 
-- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_130927\t8`
+- 夹具目录：`D:\open_claw_agent\sync_zip_rust\tests\_work\run_20261218_131018\t8`
 
 | 状态 | 断言 | 证据 |
 |---|---|---|

@@ -14,6 +14,15 @@ use std::path::{Path, PathBuf};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
 
+
+/// 冲突保留双方时 zip 侧副本的相对路径：name.conflict-<ts>.ext
+fn conflict_copy_rel(rel: &str, ts: i64) -> String {
+    match rel.rfind('.') {
+        Some(i) if i > rel.rfind('/').map(|x| x as isize).unwrap_or(-1) as usize => format!("{}.conflict-{}{}", &rel[..i], ts, &rel[i..]),
+        _ => format!("{}.conflict-{}", rel, ts),
+    }
+}
+
 fn zip_datetime(unix: i64) -> DateTime {
     let (y, mo, d, h, mi, s) = timeutil::unix_to_local(unix);
     DateTime::from_date_and_time(y as u16, mo as u8, d as u8, h as u8, mi as u8, s as u8)
@@ -194,6 +203,36 @@ fn run_sync_inner(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result
             copied_r2l += 1;
             progress::tick(&rel);
             ops.push(RunOp { action: "copy_r2l".into(), path: rel, from: None, ok: true, note: String::new() });
+        }
+    }
+
+    // ---- 1.5) KeepBoth: 冲突时本地保留原文件，把 zip 侧内容另存为 name.conflict-<ts>.ext ----
+    let mut kept_both = 0usize;
+    if matches!(s.conflict_policy, ConflictPolicy::KeepBoth) && old_zip_exists {
+        let ts = timeutil::now_unix();
+        let keep: Vec<(String, i64)> = cmp.rows.iter()
+            .filter(|r| r.category == Category::Conflict && r.action == Action::Conflict && !r.is_dir)
+            .map(|r| (r.path.clone(), r.right_mtime.unwrap_or(0)))
+            .collect();
+        if !keep.is_empty() {
+            let f = File::open(right_zip).map_err(|e| format!("打开 zip 失败: {}", e))?;
+            let mut ar = ZipArchive::new(f).map_err(|e| format!("解析 zip 失败: {}", e))?;
+            for (path, mtime) in keep {
+                let rel = normalize_rel(&path);
+                let ze = match zidx_old.entries.get(&rel) { Some(z) => z.clone(), None => continue };
+                let alt = conflict_copy_rel(&rel, ts);
+                let target = join_rel(left_dir, &alt);
+                if let Some(d) = target.parent() { let _ = fs::create_dir_all(d); }
+                let mut zf = ar.by_index(ze.index).map_err(|e| format!("读取 zip 条目 {} 失败: {}", rel, e))?;
+                let mut out = File::create(win_long(&target)).map_err(|e| format!("写入失败: {}", e))?;
+                io::copy(&mut zf, &mut out).map_err(|e| format!("解压失败 {}: {}", rel, e))?;
+                drop(out);
+                let mt = if ze.mtime > 0 { ze.mtime } else { mtime };
+                timeutil::set_mtime(&target, mt);
+                kept_both += 1;
+                notes.push(format!("冲突保留双方: {} (本地保留原文件) -> {}", rel, alt));
+                ops.push(RunOp { action: "keep_both".into(), path: alt, from: Some(rel), ok: true, note: "冲突保留双方（zip 侧副本文）".into() });
+            }
         }
     }
 
@@ -385,9 +424,12 @@ fn run_sync_inner(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result
     let summary = SyncSummary {
         run_id, copied_l2r, copied_r2l, deleted_left, deleted_right: zip_drop.len(), renamed: zip_renames.len() + renamed_local,
         conflicts_skipped, versioned, bytes_written, zip_rebuilt, created_zip: !old_zip_exists && new_size > 0,
+        // kept_both 通过 notes/ops 记录
         zip_size_before: old_size, zip_size_after: new_size,
         elapsed_ms: t0.elapsed().as_millis(), notes: notes.clone(),
     };
+    let _ = kept_both;
+    if kept_both > 0 { notes.push(format!("冲突保留双方 {} 个", kept_both)); }
     st.history.push(RunRecord { run_id, started_unix: timeutil::now_unix(), finished_unix: timeutil::now_unix(),
         variant: format!("{:?}", s.sync_variant), compare_variant: format!("{:?}", s.compare_variant), ok: true,
         summary: serde_json::to_value(&summary).unwrap_or(serde_json::Value::Null), ops });
