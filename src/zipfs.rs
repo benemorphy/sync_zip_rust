@@ -47,6 +47,9 @@ pub fn read_zip_index(zip_path: &Path) -> Result<ZipIndex, String> {
     for i in 0..ar.len() {
         let file = match ar.by_index_raw(i) { Ok(f) => f, Err(_) => continue };
         let raw_name = match file.name() { Ok(n) => n.to_string(), Err(_) => continue };
+        if file.encrypted() {
+            return Err(format!("加密 zip 不支持（条目 {} 被加密），已拒绝读取与写入", raw_name));
+        }
         let is_dir = file.is_dir() || raw_name.ends_with('/');
         let path = norm(&raw_name);
         if path.is_empty() { continue; }
