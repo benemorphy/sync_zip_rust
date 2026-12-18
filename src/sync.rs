@@ -61,13 +61,38 @@ pub fn normalize_zip_path(p: &Path) -> PathBuf {
 
 pub fn run_sync(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<SyncSummary, String> {
     progress::begin();
+    // 单实例锁：同步期间在 <left>/.sync_zip_rust/sync.lock 写入 PID；存在且进程仍在则拒绝并发。
+    let lock_dir = left_dir.join(".sync_zip_rust");
+    let _ = fs::create_dir_all(&lock_dir);
+    let lock_path = lock_dir.join("sync.lock");
+    if let Ok(txt) = fs::read_to_string(&lock_path) {
+        let pid: u32 = txt.trim().parse().unwrap_or(0);
+        if pid > 0 && pid != std::process::id() && process_alive(pid) {
+            progress::finish_err("另一个同步进程正在运行");
+            return Err(format!("另一个同步进程正在运行（PID {}），已拒绝并发写入", pid));
+        }
+    }
+    let _ = fs::write(&lock_path, std::process::id().to_string());
     let r = run_sync_inner(left_dir, right_zip, s);
+    let _ = fs::remove_file(&lock_path);
     match &r {
         Ok(_) => progress::finish_ok(),
         Err(e) => progress::finish_err(e),
     }
     r
 }
+
+#[cfg(windows)]
+fn process_alive(pid: u32) -> bool {
+    extern "system" {
+        fn OpenProcess(dwDesiredAccess: u32, bInheritHandle: i32, dwProcessId: u32) -> isize;
+        fn CloseHandle(h: isize) -> i32;
+    }
+    let h = unsafe { OpenProcess(0x1000, 0, pid) }; // PROCESS_QUERY_LIMITED_INFORMATION
+    if h != 0 { unsafe { CloseHandle(h); } true } else { false }
+}
+#[cfg(not(windows))]
+fn process_alive(_pid: u32) -> bool { false }
 
 fn run_sync_inner(left_dir: &Path, right_zip: &Path, s: &PairSettings) -> Result<SyncSummary, String> {
     let t0 = std::time::Instant::now();
