@@ -96,12 +96,19 @@ function uiConfirm(msg) {
     const onOk = (ev) => { if (ev) ev.preventDefault(); settle(true); };
     const onCancel = (ev) => { if (ev) ev.preventDefault(); settle(false); };
     const onClose = () => settle(dlg.returnValue === 'ok');
+    // Enter inside the confirm dialog must mean OK (default implicit submit would hit
+    // the first submit button = 取消, so the dialog would just close with no sync).
+    const onKey = (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); settle(true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); settle(false); }
+    };
     function settle(ok) {
       if (settled) return; settled = true;
       dlg.removeEventListener('close', onClose);
       const okb = dlg.querySelector('button[value="ok"]'); if (okb) okb.removeEventListener('click', onOk);
       const cb = dlg.querySelector('button[value="cancel"]'); if (cb) cb.removeEventListener('click', onCancel);
       dlg.removeEventListener('cancel', onCancel);
+      dlg.removeEventListener('keydown', onKey);
       try { if (dlg.open) dlg.close(); } catch (e) {}
       resolve(ok);
     }
@@ -109,7 +116,9 @@ function uiConfirm(msg) {
     const cb = dlg.querySelector('button[value="cancel"]'); if (cb) cb.addEventListener('click', onCancel);
     dlg.addEventListener('cancel', onCancel);
     dlg.addEventListener('close', onClose);
+    dlg.addEventListener('keydown', onKey);
     dlg.showModal();
+    if (okb) okb.focus();
   });
 }
 
